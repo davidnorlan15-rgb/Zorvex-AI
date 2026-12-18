@@ -9,32 +9,25 @@ class OllamaError(Exception):
 
 
 class OllamaModelManager:
-    """Manages local Ollama connectivity and installed AI models."""
-
-    def __init__(self, base_url="http://127.0.0.1:11434", timeout=15):
+    def __init__(self, base_url="http://127.0.0.1:11434", timeout=30):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
 
     def _request(self, endpoint, method="GET", payload=None, timeout=None):
-        url = f"{self.base_url}{endpoint}"
-
         data = None
-        headers = {"Content-Type": "application/json"}
-
         if payload is not None:
             data = json.dumps(payload).encode("utf-8")
 
         request = urllib.request.Request(
-            url,
+            f"{self.base_url}{endpoint}",
             data=data,
-            headers=headers,
-            method=method
+            headers={"Content-Type": "application/json"},
+            method=method,
         )
 
         try:
             with urllib.request.urlopen(
-                request,
-                timeout=timeout or self.timeout
+                request, timeout=timeout or self.timeout
             ) as response:
                 raw = response.read().decode("utf-8")
                 return json.loads(raw) if raw else {}
@@ -42,7 +35,7 @@ class OllamaModelManager:
         except urllib.error.HTTPError as error:
             details = error.read().decode("utf-8", errors="replace")
             raise OllamaError(
-                f"Ollama returned HTTP {error.code}: {details}"
+                f"Ollama HTTP {error.code}: {details}"
             ) from error
 
         except urllib.error.URLError as error:
@@ -64,8 +57,7 @@ class OllamaModelManager:
             return False
 
     def get_version(self):
-        result = self._request("/api/version")
-        return result.get("version", "Unknown")
+        return self._request("/api/version").get("version", "Unknown")
 
     def list_models(self):
         result = self._request("/api/tags")
@@ -73,56 +65,89 @@ class OllamaModelManager:
 
         for model in result.get("models", []):
             details = model.get("details", {})
-
             models.append({
                 "name": model.get("name", ""),
                 "model": model.get("model", ""),
                 "size": model.get("size", 0),
                 "modified_at": model.get("modified_at", ""),
                 "family": details.get("family", "Unknown"),
-                "parameter_size": details.get(
-                    "parameter_size", "Unknown"
-                ),
-                "quantization": details.get(
-                    "quantization_level", "Unknown"
-                )
+                "parameter_size": details.get("parameter_size", "Unknown"),
+                "quantization": details.get("quantization_level", "Unknown"),
             })
 
         return models
 
     def get_model_names(self):
-        return [
-            model["name"]
-            for model in self.list_models()
-            if model["name"]
-        ]
+        return [m["name"] for m in self.list_models() if m["name"]]
 
     def model_exists(self, model_name):
-        if not model_name:
-            return False
-
-        return model_name in self.get_model_names()
+        return model_name in self.get_model_names() if model_name else False
 
     def get_model_info(self, model_name):
         if not model_name:
             raise OllamaError("No model was specified.")
-
         return self._request(
-            "/api/show",
-            method="POST",
-            payload={"model": model_name}
+            "/api/show", "POST", {"model": model_name}
         )
 
     def get_running_models(self):
-        result = self._request("/api/ps")
-        return result.get("models", [])
+        return self._request("/api/ps").get("models", [])
 
-    def format_size(self, size_bytes):
+    def pull_model(self, model_name, progress_callback=None):
+        """Download a model and report Ollama's streamed progress."""
+        payload = json.dumps({
+            "name": model_name,
+            "stream": True,
+        }).encode("utf-8")
+
+        request = urllib.request.Request(
+            f"{self.base_url}/api/pull",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
+        try:
+            with urllib.request.urlopen(request, timeout=1800) as response:
+                for line in response:
+                    if not line.strip():
+                        continue
+
+                    data = json.loads(line.decode("utf-8"))
+                    if data.get("error"):
+                        raise OllamaError(data["error"])
+
+                    if progress_callback:
+                        progress_callback(data)
+
+        except urllib.error.HTTPError as error:
+            details = error.read().decode("utf-8", errors="replace")
+            raise OllamaError(
+                f"Download failed: HTTP {error.code}: {details}"
+            ) from error
+        except urllib.error.URLError as error:
+            raise OllamaError(
+                "Cannot connect to Ollama while downloading."
+            ) from error
+        except TimeoutError as error:
+            raise OllamaError("Model download timed out.") from error
+
+    def delete_model(self, model_name):
+        if not model_name:
+            raise OllamaError("No model was specified.")
+
+        return self._request(
+            "/api/delete",
+            method="DELETE",
+            payload={"name": model_name},
+        )
+
+    @staticmethod
+    def format_size(size_bytes):
         if not size_bytes:
             return "Unknown"
 
         size = float(size_bytes)
-
         for unit in ("B", "KB", "MB", "GB", "TB"):
             if size < 1024 or unit == "TB":
                 return f"{size:.1f} {unit}"

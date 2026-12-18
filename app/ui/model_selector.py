@@ -3,12 +3,11 @@ from PySide6.QtWidgets import QComboBox, QPushButton
 
 from app.core.ai.model_manager import (
     OllamaError,
-    OllamaModelManager
+    OllamaModelManager,
 )
 
 
 class ModelSelector:
-    """Adds Ollama model selection to the existing Zorvex header."""
 
     def __init__(self, main_window):
         self.window = main_window
@@ -18,33 +17,51 @@ class ModelSelector:
         self.combo.setObjectName("modelSelector")
         self.combo.setMinimumWidth(190)
         self.combo.setMaximumWidth(260)
-        self.combo.setToolTip("Select the AI model")
 
-        self.refresh_button = QPushButton()
+        self.refresh_button = QPushButton("Refresh")
         self.refresh_button.setObjectName("modelRefreshButton")
-        self.refresh_button.setText("Refresh")
-        self.refresh_button.setToolTip(
-            "Refresh the list of installed Ollama models"
-        )
 
-        header_layout = self.window.header.layout()
-        insert_at = header_layout.indexOf(self.window.clear_button)
+        self.centre_button = QPushButton("Model Centre")
+        self.centre_button.setObjectName("modelCentreButton")
+        self.centre_button.clicked.connect(self.open_model_centre)
 
-        if insert_at < 0:
-            insert_at = header_layout.count() - 1
+        self.cloud_button = QPushButton("Cloud AI")
+        self.cloud_button.setObjectName("cloudAICentreButton")
+        self.cloud_button.clicked.connect(self.open_cloud_centre)
 
-        header_layout.insertWidget(insert_at, self.combo)
-        header_layout.insertWidget(insert_at + 1, self.refresh_button)
+        header = self.window.header.layout()
+        index = header.indexOf(self.window.clear_button)
 
-        self.combo.currentIndexChanged.connect(
-            self.save_selection
-        )
+        if index < 0:
+            index = header.count() - 1
+
+        header.insertWidget(index, self.combo)
+        header.insertWidget(index + 1, self.refresh_button)
+        header.insertWidget(index + 2, self.centre_button)
+        header.insertWidget(index + 3, self.cloud_button)
+
+        self.combo.currentIndexChanged.connect(self.save_selection)
         self.refresh_button.clicked.connect(self.refresh)
 
         self.refresh()
 
+    def open_model_centre(self):
+        from app.ui.dialogs.model_centre import ModelCentre
+        ModelCentre(self.window, self.window).exec()
+
+    def open_cloud_centre(self):
+        from app.ui.dialogs.cloud_ai_centre import CloudAICentre
+
+        if not hasattr(self, "cloud_manager"):
+            from app.core.ai.cloud_provider_manager import CloudProviderManager
+            self.cloud_manager = CloudProviderManager()
+
+        CloudAICentre(
+            self.window,
+            self.cloud_manager,
+        ).exec()
+
     def refresh(self):
-        """Reload installed models and restore the preferred selection."""
         self.refresh_button.setEnabled(False)
         self.combo.blockSignals(True)
         self.combo.clear()
@@ -57,9 +74,6 @@ class ModelSelector:
                 self.window.status_label.setText(
                     "● Ollama online · No models"
                 )
-                self.window.status_label.setToolTip(
-                    "Ollama is running, but no models are installed."
-                )
                 self.window.settings.remove("preferred_model")
                 return
 
@@ -67,46 +81,25 @@ class ModelSelector:
                 "preferred_model", ""
             )
 
-            for model_name in models:
-                self.combo.addItem(model_name, model_name)
+            for name in models:
+                self.combo.addItem(name, name)
 
-            if preferred in models:
-                selected_index = self.combo.findData(preferred)
-            else:
-                selected_index = 0
+            index = self.combo.findData(preferred)
+            self.combo.setCurrentIndex(index if index >= 0 else 0)
 
-            self.combo.setCurrentIndex(selected_index)
-
-            selected_model = self.combo.currentData()
-
-            if selected_model:
+            selected = self.combo.currentData()
+            if selected:
                 self.window.settings.setValue(
-                    "preferred_model", selected_model
+                    "preferred_model", selected
                 )
 
             self.window.status_label.setText(
                 f"● Ollama online · {len(models)} model(s)"
             )
-            self.window.status_label.setToolTip(
-                "Installed models:\n" + "\n".join(models)
-            )
 
         except OllamaError as error:
-            self.combo.clear()
             self.combo.addItem("Ollama unavailable", None)
-
-            self.window.status_label.setText(
-                "● Ollama offline"
-            )
-            self.window.status_label.setToolTip(str(error))
-
-        except Exception as error:
-            self.combo.clear()
-            self.combo.addItem("Model loading failed", None)
-
-            self.window.status_label.setText(
-                "● Model loading failed"
-            )
+            self.window.status_label.setText("● Ollama offline")
             self.window.status_label.setToolTip(str(error))
 
         finally:
@@ -114,25 +107,9 @@ class ModelSelector:
             self.refresh_button.setEnabled(True)
 
     def save_selection(self, index):
-        """Persist the selected model."""
-        model_name = self.combo.itemData(index)
-
-        if not model_name:
-            return
-
-        self.window.settings.setValue(
-            "preferred_model", model_name
-        )
-
-        self.window.status_label.setToolTip(
-            f"Selected model: {model_name}"
-        )
+        name = self.combo.itemData(index)
+        if name:
+            self.window.settings.setValue("preferred_model", name)
 
     def get_selected_model(self):
-        """Return the currently selected installed model."""
-        model_name = self.combo.currentData()
-
-        if not model_name:
-            return None
-
-        return model_name
+        return self.combo.currentData() or None
