@@ -1,0 +1,12 @@
+{
+    "sensitivity": 1.0,
+    "enabled_gestures": {
+        "cursor": true,
+        "click": true,
+        "scroll": true,
+        "app_switch": true
+    },
+    "start_paused": true,
+    "camera_index": 0,
+    "emergency_stop": true
+}

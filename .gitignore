@@ -1,0 +1,38 @@
+__pycache__/
+*.py[cod]
+.venv/
+.venv-voice/
+venv/
+
+.env
+.env.*
+!.env.example
+
+# Private databases and user data
+/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Downloaded AI and speech models
+/models/
+*.onnx
+*.pt
+*.pth
+*.safetensors
+*.task
+
+# Audio recordings
+*.wav
+*.mp3
+
+# Temporary and backup files
+*.bak
+*.backup
+*.tmp
+
+# Logs and caches
+logs/
+data/cache/
+
+*.piper-backup

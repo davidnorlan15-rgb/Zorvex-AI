@@ -1,0 +1,8 @@
+﻿APP_NAME = "Zorvex AI"
+APP_VERSION = "0.1.0"
+APP_AUTHOR = "Noltrix Group"
+
+WINDOW_WIDTH = 1200
+WINDOW_HEIGHT = 780
+
+DEBUG = True
