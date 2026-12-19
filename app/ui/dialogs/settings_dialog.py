@@ -1,38 +1,47 @@
 
-import urllib.request
 import json
+import urllib.request
 
 from PySide6.QtCore import Qt, QSize
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QDialog, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QLineEdit, QListWidget,
-    QListWidgetItem, QStackedWidget, QComboBox,
-    QCheckBox, QSpinBox, QFrame, QFormLayout,
-    QMessageBox
+    QDialog,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QFormLayout,
+    QLabel,
+    QPushButton,
+    QListWidget,
+    QListWidgetItem,
+    QStackedWidget,
+    QFrame,
+    QComboBox,
+    QSpinBox,
+    QCheckBox,
+    QSlider,
+    QMessageBox,
+    QLineEdit,
 )
 
 
 class SettingsDialog(QDialog):
-
-    def __init__(self, settings, apply_callback, parent=None):
+    def __init__(self, settings, apply_callback=None, parent=None):
         super().__init__(parent)
 
         self.settings = settings
         self.apply_callback = apply_callback
 
-        self.setWindowTitle("Zorvex AI Settings")
-        self.setMinimumSize(850, 600)
-        self.resize(1000, 690)
+        self.setWindowTitle("Zorvex AI — Settings")
+        self.setMinimumSize(900, 620)
+        self.resize(1080, 730)
 
-        self.pages = {}
         self.categories = [
-            ("General", "Basic application preferences"),
-            ("Appearance", "Theme, colours and typography"),
-            ("AI Models", "Local AI model configuration"),
+            ("General", "Application preferences"),
+            ("Appearance", "Theme and interface colours"),
+            ("AI Models", "Local model configuration"),
             ("Chat", "Conversation preferences"),
-            ("Voice", "Voice assistant configuration"),
-            ("Privacy", "Data and privacy information")
+            ("Voice", "Speech and listening preferences"),
+            ("Privacy", "Local data information"),
         ]
 
         self.build_ui()
@@ -40,7 +49,7 @@ class SettingsDialog(QDialog):
         self.apply_styles()
 
     # --------------------------------------------------
-    # MAIN INTERFACE
+    # MAIN UI
     # --------------------------------------------------
 
     def build_ui(self):
@@ -52,27 +61,31 @@ class SettingsDialog(QDialog):
         header.setObjectName("settingsHeader")
 
         header_layout = QVBoxLayout(header)
-        header_layout.setContentsMargins(28, 22, 28, 20)
+        header_layout.setContentsMargins(30, 23, 30, 20)
+        header_layout.setSpacing(5)
+
+        eyebrow = QLabel("ZORVEX AI / PREFERENCES")
+        eyebrow.setObjectName("settingsEyebrow")
 
         title = QLabel("Settings")
         title.setObjectName("settingsTitle")
 
         subtitle = QLabel(
-            "Personalise your Zorvex AI experience."
+            "Configure your workspace and AI experience."
         )
         subtitle.setObjectName("settingsSubtitle")
 
+        header_layout.addWidget(eyebrow)
         header_layout.addWidget(title)
         header_layout.addWidget(subtitle)
 
         root.addWidget(header)
 
         content = QHBoxLayout()
-        content.setContentsMargins(20, 20, 20, 15)
-        content.setSpacing(20)
+        content.setContentsMargins(22, 20, 22, 18)
+        content.setSpacing(22)
 
-        # SIDEBAR
-
+        # Navigation sidebar.
         sidebar = QWidget()
         sidebar.setObjectName("settingsSidebar")
         sidebar.setFixedWidth(235)
@@ -83,19 +96,17 @@ class SettingsDialog(QDialog):
 
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search settings...")
-        self.search.textChanged.connect(
-            self.filter_categories
-        )
+        self.search.textChanged.connect(self.filter_categories)
 
         side_layout.addWidget(self.search)
 
         self.category_list = QListWidget()
-        self.category_list.setObjectName("categoryList")
+        self.category_list.setObjectName("settingsCategoryList")
 
         for name, description in self.categories:
             item = QListWidgetItem(name)
             item.setToolTip(description)
-            item.setSizeHint(QSize(190, 43))
+            item.setSizeHint(QSize(190, 46))
             self.category_list.addItem(item)
 
         self.category_list.currentRowChanged.connect(
@@ -103,13 +114,11 @@ class SettingsDialog(QDialog):
         )
 
         side_layout.addWidget(self.category_list, 1)
-
         content.addWidget(sidebar)
 
-        # PAGE AREA
-
+        # Pages.
         self.stack = QStackedWidget()
-        self.stack.setObjectName("settingsPages")
+        self.stack.setObjectName("settingsStack")
 
         self.create_general_page()
         self.create_appearance_page()
@@ -119,34 +128,32 @@ class SettingsDialog(QDialog):
         self.create_privacy_page()
 
         content.addWidget(self.stack, 1)
-
         root.addLayout(content, 1)
 
-        # FOOTER
-
+        # Footer.
         footer = QWidget()
         footer.setObjectName("settingsFooter")
 
         footer_layout = QHBoxLayout(footer)
-        footer_layout.setContentsMargins(25, 12, 25, 15)
+        footer_layout.setContentsMargins(25, 13, 25, 15)
+        footer_layout.setSpacing(10)
 
         self.save_status = QLabel(
-            "Changes are applied when you save."
+            "Your preferences are stored locally."
         )
-        self.save_status.setObjectName("saveStatus")
+        self.save_status.setObjectName("settingsSaveStatus")
 
         footer_layout.addWidget(self.save_status)
         footer_layout.addStretch()
 
+        self.cancel_button = QPushButton("Close")
+        self.cancel_button.clicked.connect(self.reject)
+
         self.save_button = QPushButton("Save changes")
-        self.save_button.setObjectName("saveButton")
+        self.save_button.setObjectName("settingsSaveButton")
         self.save_button.clicked.connect(self.save_settings)
 
-        self.close_button = QPushButton("Close")
-        self.close_button.setObjectName("closeButton")
-        self.close_button.clicked.connect(self.reject)
-
-        footer_layout.addWidget(self.close_button)
+        footer_layout.addWidget(self.cancel_button)
         footer_layout.addWidget(self.save_button)
 
         root.addWidget(footer)
@@ -154,21 +161,21 @@ class SettingsDialog(QDialog):
         self.category_list.setCurrentRow(0)
 
     # --------------------------------------------------
-    # PAGE HELPERS
+    # REUSABLE PAGE COMPONENTS
     # --------------------------------------------------
 
     def create_page(self, title, description):
         page = QWidget()
 
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(12, 5, 12, 5)
-        layout.setSpacing(15)
+        layout.setContentsMargins(8, 5, 8, 8)
+        layout.setSpacing(16)
 
         heading = QLabel(title)
-        heading.setObjectName("pageTitle")
+        heading.setObjectName("settingsPageTitle")
 
         subtitle = QLabel(description)
-        subtitle.setObjectName("pageDescription")
+        subtitle.setObjectName("settingsPageDescription")
         subtitle.setWordWrap(True)
 
         layout.addWidget(heading)
@@ -183,26 +190,22 @@ class SettingsDialog(QDialog):
         card.setObjectName("settingsCard")
 
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(18, 16, 18, 16)
-        layout.setSpacing(8)
+        layout.setContentsMargins(19, 17, 19, 17)
+        layout.setSpacing(10)
 
         heading = QLabel(title)
-        heading.setObjectName("cardTitle")
-
+        heading.setObjectName("settingsCardTitle")
         layout.addWidget(heading)
 
         if description:
             detail = QLabel(description)
-            detail.setObjectName("cardDescription")
+            detail.setObjectName("settingsCardDescription")
             detail.setWordWrap(True)
             layout.addWidget(detail)
 
         parent_layout.addWidget(card)
 
         return layout
-
-    def add_page(self, name, page):
-        self.pages[name] = page
 
     # --------------------------------------------------
     # GENERAL
@@ -211,41 +214,41 @@ class SettingsDialog(QDialog):
     def create_general_page(self):
         page, layout = self.create_page(
             "General",
-            "Basic information and application preferences."
+            "Basic application information and preferences."
         )
 
         card = self.create_card(
             layout,
             "Zorvex AI",
-            "Your intelligent desktop workspace, "
-            "developed by Noltrix Group."
+            "55 BRAINS. ONE INTELLIGENCE."
         )
 
-        version = QLabel("Application version: Development")
-        version.setObjectName("mutedLabel")
+        version = QLabel("Version 0.1.0 · Development")
+        version.setObjectName("settingsMuted")
         card.addWidget(version)
 
-        engine = QLabel("AI engine: Ollama local runtime")
-        engine.setObjectName("mutedLabel")
-        card.addWidget(engine)
+        company = QLabel("Developed by Noltrix Group")
+        company.setObjectName("settingsMuted")
+        card.addWidget(company)
 
-        info = self.create_card(
+        startup = self.create_card(
             layout,
-            "Application preferences",
-            "Additional launch and notification preferences "
-            "will be added as those features are implemented."
+            "Workspace behaviour",
+            "Choose how the application presents its interface."
         )
 
-        note = QLabel(
-            "Your existing conversations and saved settings "
-            "are managed locally by the application."
+        self.animations_check = QCheckBox(
+            "Enable interface animations"
         )
-        note.setWordWrap(True)
-        note.setObjectName("mutedLabel")
-        info.addWidget(note)
+        startup.addWidget(self.animations_check)
+
+        self.fullscreen_check = QCheckBox(
+            "Open the main workspace fullscreen"
+        )
+        startup.addWidget(self.fullscreen_check)
 
         layout.addStretch()
-        self.add_page("General", page)
+        self.general_page = page
 
     # --------------------------------------------------
     # APPEARANCE
@@ -254,53 +257,56 @@ class SettingsDialog(QDialog):
     def create_appearance_page(self):
         page, layout = self.create_page(
             "Appearance",
-            "Customise the visual appearance of Zorvex AI."
+            "Personalise the Zorvex visual identity."
         )
 
         card = self.create_card(
             layout,
             "Application theme",
-            "Choose between dark and light appearance."
+            "Choose the overall interface appearance."
         )
+
+        form = QFormLayout()
+        form.setSpacing(14)
 
         self.theme_combo = QComboBox()
         self.theme_combo.addItems(["Dark", "Light"])
 
-        card.addWidget(self.theme_combo)
+        form.addRow("Theme", self.theme_combo)
+        card.addLayout(form)
 
         accent_card = self.create_card(
             layout,
             "Accent colour",
-            "Choose the main highlight colour used throughout "
-            "the application."
+            "Choose the colour used for highlights and controls."
         )
 
         self.accent_combo = QComboBox()
         self.accent_combo.addItems([
-            "Purple",
             "Blue",
             "Cyan",
+            "Purple",
             "Green",
             "Orange",
-            "Red"
+            "Red",
         ])
 
         accent_card.addWidget(self.accent_combo)
 
-        font_card = self.create_card(
+        typography = self.create_card(
             layout,
-            "Interface typography",
-            "Adjust the application-wide text size."
+            "Typography",
+            "Adjust the general interface text size."
         )
 
         self.font_size = QSpinBox()
         self.font_size.setRange(8, 16)
         self.font_size.setSuffix(" pt")
 
-        font_card.addWidget(self.font_size)
+        typography.addWidget(self.font_size)
 
         layout.addStretch()
-        self.add_page("Appearance", page)
+        self.appearance_page = page
 
     # --------------------------------------------------
     # AI MODELS
@@ -309,21 +315,22 @@ class SettingsDialog(QDialog):
     def create_models_page(self):
         page, layout = self.create_page(
             "AI Models",
-            "Manage the local AI model used by Zorvex AI."
+            "Configure your preferred local AI model."
         )
 
         card = self.create_card(
             layout,
             "Preferred local model",
-            "Select the model that should answer your messages. "
-            "If no preference is selected, Zorvex AI uses "
-            "the first installed model."
+            "Choose an installed Ollama model. This does not "
+            "install or download a model."
         )
 
         self.model_combo = QComboBox()
-        self.model_combo.addItem(
-            "Automatically select an installed model", ""
-        )
+        self.model_combo.setEditable(True)
+        self.model_combo.setMinimumHeight(40)
+        card.addWidget(self.model_combo)
+
+        row = QHBoxLayout()
 
         self.refresh_models_button = QPushButton(
             "Refresh installed models"
@@ -332,68 +339,100 @@ class SettingsDialog(QDialog):
             self.refresh_models
         )
 
-        card.addWidget(self.model_combo)
-        card.addWidget(self.refresh_models_button)
+        row.addWidget(self.refresh_models_button)
+        row.addStretch()
+
+        card.addLayout(row)
 
         info = self.create_card(
             layout,
-            "Local processing",
-            "Zorvex AI currently communicates with Ollama "
-            "through its local API."
+            "Local AI connection",
+            "Zorvex currently uses the Ollama local service."
         )
 
-        local_label = QLabel(
-            "Ollama address: http://127.0.0.1:11434"
+        endpoint = QLabel(
+            "http://127.0.0.1:11434"
         )
-        local_label.setObjectName("mutedLabel")
-        info.addWidget(local_label)
+        endpoint.setObjectName("settingsEndpoint")
+        info.addWidget(endpoint)
+
+        self.model_status = QLabel(
+            "Model list has not been refreshed."
+        )
+        self.model_status.setObjectName("settingsMuted")
+        info.addWidget(self.model_status)
 
         layout.addStretch()
-        self.add_page("AI Models", page)
+        self.models_page = page
 
     def refresh_models(self):
-        current = self.model_combo.currentData()
+        self.refresh_models_button.setEnabled(False)
+        self.model_status.setText("Checking Ollama...")
+
+        previous = self.model_combo.currentText().strip()
 
         self.model_combo.clear()
-        self.model_combo.addItem(
-            "Automatically select an installed model", ""
-        )
 
         try:
             request = urllib.request.Request(
-                "http://127.0.0.1:11434/api/tags"
+                "http://127.0.0.1:11434/api/tags",
+                headers={"User-Agent": "ZorvexAI"},
             )
 
             with urllib.request.urlopen(
-                request, timeout=3
+                request,
+                timeout=4,
             ) as response:
                 data = json.loads(
                     response.read().decode("utf-8")
                 )
 
             models = [
-                item.get("name")
-                for item in data.get("models", [])
-                if item.get("name")
+                model.get("name", "")
+                for model in data.get("models", [])
+                if model.get("name")
             ]
 
-            for model in models:
-                self.model_combo.addItem(model, model)
+            if not models:
+                self.model_combo.addItem(
+                    "No installed models detected"
+                )
+                self.model_status.setText(
+                    "Ollama is online, but no models were found."
+                )
+            else:
+                self.model_combo.addItems(models)
+                self.model_status.setText(
+                    f"Ollama online · {len(models)} installed model(s)"
+                )
 
-            if current:
-                index = self.model_combo.findData(current)
+            saved = self.settings.value(
+                "preferred_model",
+                "",
+            )
+
+            preferred = previous or saved
+
+            if preferred:
+                index = self.model_combo.findText(preferred)
 
                 if index >= 0:
                     self.model_combo.setCurrentIndex(index)
+                elif self.model_combo.isEditable():
+                    self.model_combo.setCurrentText(preferred)
 
-            self.save_status.setText(
-                f"{len(models)} installed model(s) found."
+        except Exception as error:
+            self.model_combo.addItem(
+                "Ollama unavailable"
             )
+            self.model_status.setText(
+                "Could not connect to Ollama. Start the service "
+                "and refresh again."
+            )
+            self.model_status.setToolTip(str(error))
 
-        except Exception:
-            self.save_status.setText(
-                "Could not connect to Ollama."
-            )
+        finally:
+            self.refresh_models_button.setEnabled(True)
 
     # --------------------------------------------------
     # CHAT
@@ -402,24 +441,34 @@ class SettingsDialog(QDialog):
     def create_chat_page(self):
         page, layout = self.create_page(
             "Chat",
-            "Configure how conversations are displayed."
+            "Choose how conversations behave and appear."
         )
 
-        card = self.create_card(
+        display = self.create_card(
             layout,
-            "Message display",
-            "Choose which information appears alongside "
-            "your conversation messages."
+            "Conversation display",
+            "Control additional information shown in chat."
         )
 
         self.timestamps_check = QCheckBox(
             "Show message timestamps"
         )
+        display.addWidget(self.timestamps_check)
 
-        card.addWidget(self.timestamps_check)
+        behaviour = self.create_card(
+            layout,
+            "Response behaviour",
+            "Choose whether Zorvex automatically reads "
+            "completed responses aloud."
+        )
+
+        self.auto_speak_check = QCheckBox(
+            "Automatically speak AI responses"
+        )
+        behaviour.addWidget(self.auto_speak_check)
 
         layout.addStretch()
-        self.add_page("Chat", page)
+        self.chat_page = page
 
     # --------------------------------------------------
     # VOICE
@@ -428,31 +477,60 @@ class SettingsDialog(QDialog):
     def create_voice_page(self):
         page, layout = self.create_page(
             "Voice",
-            "Voice assistant preferences."
+            "Configure speech output preferences."
         )
 
         card = self.create_card(
             layout,
-            "Voice assistant",
-            "Voice functionality is planned for a later "
-            "development stage."
+            "Speaking speed",
+            "Adjust the rate used by the installed system voice."
         )
 
-        status = QLabel("Not connected yet")
-        status.setObjectName("statusPill")
-        card.addWidget(status)
+        self.voice_rate = QSlider(Qt.Orientation.Horizontal)
+        self.voice_rate.setRange(100, 250)
+        self.voice_rate.setSingleStep(5)
 
-        description = QLabel(
-            "This section will eventually support speech "
-            "recognition, spoken responses, voice selection, "
-            "language preferences and microphone controls."
+        self.voice_rate_label = QLabel()
+        self.voice_rate.valueChanged.connect(
+            lambda value: self.voice_rate_label.setText(
+                f"{value} words/minute setting"
+            )
         )
-        description.setWordWrap(True)
-        description.setObjectName("mutedLabel")
-        card.addWidget(description)
 
+        card.addWidget(self.voice_rate)
+        card.addWidget(self.voice_rate_label)
+
+        volume_card = self.create_card(
+            layout,
+            "Voice volume",
+            "Set the playback volume for spoken responses."
+        )
+
+        self.voice_volume = QSlider(Qt.Orientation.Horizontal)
+        self.voice_volume.setRange(0, 100)
+
+        self.voice_volume_label = QLabel()
+        self.voice_volume.valueChanged.connect(
+            lambda value: self.voice_volume_label.setText(
+                f"{value}%"
+            )
+        )
+
+        volume_card.addWidget(self.voice_volume)
+        volume_card.addWidget(self.voice_volume_label)
+
+        note = QLabel(
+            "Voice availability depends on the speech engine "
+            "and voices installed on this computer. Use the "
+            "Voice settings button in the chat composer to "
+            "preview and select an available voice."
+        )
+        note.setObjectName("settingsMuted")
+        note.setWordWrap(True)
+
+        layout.addWidget(note)
         layout.addStretch()
-        self.add_page("Voice", page)
+        self.voice_page = page
 
     # --------------------------------------------------
     # PRIVACY
@@ -461,46 +539,44 @@ class SettingsDialog(QDialog):
     def create_privacy_page(self):
         page, layout = self.create_page(
             "Privacy",
-            "Information about local data handling."
+            "Understand how the current desktop application "
+            "handles local information."
         )
 
-        card = self.create_card(
+        local = self.create_card(
             layout,
             "Local AI processing",
-            "Your current AI model runs through Ollama "
-            "on your computer."
+            "When using Ollama, prompts are sent to the local "
+            "Ollama service running on this computer."
         )
 
-        label = QLabel(
-            "Messages are sent to your local Ollama service "
-            "for generation. The current application also "
-            "stores conversations in its local database."
+        local_detail = QLabel(
+            "Local endpoint: http://127.0.0.1:11434"
         )
-        label.setWordWrap(True)
-        label.setObjectName("mutedLabel")
-        card.addWidget(label)
+        local_detail.setObjectName("settingsEndpoint")
+        local.addWidget(local_detail)
 
-        note = self.create_card(
+        storage = self.create_card(
             layout,
-            "Privacy controls",
-            "More detailed controls for data retention, "
-            "memory and application permissions will be "
-            "introduced in a later development stage."
+            "Local application data",
+            "Zorvex uses local application storage for "
+            "accounts, preferences and conversation history."
         )
 
-        note_label = QLabel(
-            "No additional privacy switches are shown here "
-            "until their underlying functionality is implemented."
+        storage_detail = QLabel(
+            "Cloud providers, when configured, may process "
+            "requests through their own services. Review the "
+            "provider's privacy terms before connecting one."
         )
-        note_label.setWordWrap(True)
-        note_label.setObjectName("mutedLabel")
-        note.addWidget(note_label)
+        storage_detail.setObjectName("settingsMuted")
+        storage_detail.setWordWrap(True)
+        storage.addWidget(storage_detail)
 
         layout.addStretch()
-        self.add_page("Privacy", page)
+        self.privacy_page = page
 
     # --------------------------------------------------
-    # NAVIGATION AND SEARCH
+    # NAVIGATION
     # --------------------------------------------------
 
     def change_page(self, index):
@@ -509,9 +585,8 @@ class SettingsDialog(QDialog):
 
         self.stack.setCurrentIndex(index)
 
-    def filter_categories(self, text):
-        query = text.strip().lower()
-
+    def filter_categories(self, value):
+        query = value.strip().lower()
         first_visible = -1
 
         for index in range(self.category_list.count()):
@@ -521,7 +596,8 @@ class SettingsDialog(QDialog):
             description = item.toolTip().lower()
 
             visible = (
-                query in name or query in description
+                query in name
+                or query in description
             )
 
             item.setHidden(not visible)
@@ -531,14 +607,11 @@ class SettingsDialog(QDialog):
 
         current = self.category_list.currentItem()
 
-        if current and current.isHidden():
-            self.category_list.setCurrentRow(first_visible)
-
-        elif first_visible >= 0 and not current:
+        if current is None or current.isHidden():
             self.category_list.setCurrentRow(first_visible)
 
     # --------------------------------------------------
-    # LOAD AND SAVE
+    # LOAD
     # --------------------------------------------------
 
     def load_settings(self):
@@ -547,217 +620,362 @@ class SettingsDialog(QDialog):
         )
 
         self.accent_combo.setCurrentText(
-            str(self.settings.value("accent", "Purple"))
+            str(self.settings.value("accent", "Blue"))
         )
 
         self.font_size.setValue(
             int(self.settings.value("font_size", 10))
         )
 
+        self.animations_check.setChecked(
+            self.settings.value(
+                "animations",
+                True,
+                type=bool,
+            )
+        )
+
+        self.fullscreen_check.setChecked(
+            self.settings.value(
+                "fullscreen",
+                True,
+                type=bool,
+            )
+        )
+
         self.timestamps_check.setChecked(
             self.settings.value(
-                "timestamps", True, type=bool
+                "timestamps",
+                True,
+                type=bool,
             )
+        )
+
+        self.auto_speak_check.setChecked(
+            self.settings.value(
+                "voice_auto_speak",
+                True,
+                type=bool,
+            )
+        )
+
+        self.voice_rate.setValue(
+            int(self.settings.value("voice_rate", 175))
+        )
+
+        self.voice_volume.setValue(
+            int(self.settings.value("voice_volume", 100))
         )
 
         self.refresh_models()
 
         preferred = self.settings.value(
-            "preferred_model", ""
+            "preferred_model",
+            "",
         )
 
-        index = self.model_combo.findData(preferred)
+        if preferred:
+            index = self.model_combo.findText(preferred)
 
-        if index >= 0:
-            self.model_combo.setCurrentIndex(index)
+            if index >= 0:
+                self.model_combo.setCurrentIndex(index)
+            elif self.model_combo.isEditable():
+                self.model_combo.setCurrentText(preferred)
+
+    # --------------------------------------------------
+    # SAVE
+    # --------------------------------------------------
 
     def save_settings(self):
         self.settings.setValue(
-            "theme", self.theme_combo.currentText()
+            "theme",
+            self.theme_combo.currentText(),
         )
 
         self.settings.setValue(
-            "accent", self.accent_combo.currentText()
+            "accent",
+            self.accent_combo.currentText(),
         )
 
         self.settings.setValue(
-            "font_size", self.font_size.value()
+            "font_size",
+            self.font_size.value(),
         )
 
         self.settings.setValue(
-            "timestamps", self.timestamps_check.isChecked()
+            "animations",
+            self.animations_check.isChecked(),
         )
 
         self.settings.setValue(
-            "preferred_model",
-            self.model_combo.currentData() or ""
+            "fullscreen",
+            self.fullscreen_check.isChecked(),
         )
+
+        self.settings.setValue(
+            "timestamps",
+            self.timestamps_check.isChecked(),
+        )
+
+        self.settings.setValue(
+            "voice_auto_speak",
+            self.auto_speak_check.isChecked(),
+        )
+
+        self.settings.setValue(
+            "voice_rate",
+            self.voice_rate.value(),
+        )
+
+        self.settings.setValue(
+            "voice_volume",
+            self.voice_volume.value(),
+        )
+
+        selected_model = self.model_combo.currentText().strip()
+
+        if selected_model and selected_model not in (
+            "Ollama unavailable",
+            "No installed models detected",
+        ):
+            self.settings.setValue(
+                "preferred_model",
+                selected_model,
+            )
 
         self.settings.sync()
 
         if self.apply_callback:
             self.apply_callback()
 
+        main_window = self.parent()
+
+        if (
+            main_window is not None
+            and hasattr(main_window, "model_selector")
+        ):
+            main_window.model_selector.refresh()
+
         self.save_status.setText(
-            "Settings saved successfully."
+            "Settings saved and applied."
         )
 
     # --------------------------------------------------
-    # STYLING
+    # THEME
     # --------------------------------------------------
 
     def apply_styles(self):
         self.setStyleSheet("""
-        QDialog {
-            background-color: #15161b;
-            color: #f0f0f5;
-        }
+            QDialog {
+                background: #080F1D;
+                color: #EAF2FF;
+            }
 
-        QWidget#settingsHeader {
-            background-color: #1b1c22;
-            border-bottom: 1px solid #30313c;
-        }
+            QWidget {
+                font-family: "Segoe UI";
+                color: #EAF2FF;
+                font-size: 10pt;
+            }
 
-        QLabel#settingsTitle {
-            font-size: 22pt;
-            font-weight: bold;
-            color: #ffffff;
-        }
+            QWidget#settingsHeader {
+                background: #0D192B;
+                border-bottom: 1px solid #203A58;
+            }
 
-        QLabel#settingsSubtitle {
-            color: #9295a5;
-            font-size: 10pt;
-        }
+            QLabel#settingsEyebrow {
+                color: #5EACEB;
+                font-size: 8pt;
+                font-weight: 800;
+                letter-spacing: 2px;
+            }
 
-        QWidget#settingsSidebar {
-            background-color: transparent;
-        }
+            QLabel#settingsTitle {
+                color: #F4F8FF;
+                font-size: 23pt;
+                font-weight: 900;
+            }
 
-        QListWidget#categoryList {
-            background-color: transparent;
-            border: none;
-            outline: none;
-        }
+            QLabel#settingsSubtitle {
+                color: #91A9C5;
+                font-size: 10pt;
+            }
 
-        QListWidget#categoryList::item {
-            padding: 10px;
-            border-radius: 8px;
-            margin-bottom: 4px;
-            color: #b9bac6;
-        }
+            QWidget#settingsSidebar {
+                background: transparent;
+            }
 
-        QListWidget#categoryList::item:hover {
-            background-color: #252630;
-        }
+            QListWidget#settingsCategoryList {
+                background: transparent;
+                border: none;
+                outline: none;
+            }
 
-        QListWidget#categoryList::item:selected {
-            background-color: #302746;
-            color: #b99aff;
-        }
+            QListWidget#settingsCategoryList::item {
+                color: #B6C9DF;
+                padding: 12px;
+                border-radius: 9px;
+                margin-bottom: 4px;
+            }
 
-        QWidget#settingsPages {
-            background-color: transparent;
-        }
+            QListWidget#settingsCategoryList::item:hover {
+                background: #172D45;
+                color: #FFFFFF;
+            }
 
-        QLabel#pageTitle {
-            font-size: 19pt;
-            font-weight: bold;
-            color: #ffffff;
-        }
+            QListWidget#settingsCategoryList::item:selected {
+                background: #173B5D;
+                color: #7CC5FF;
+                border: 1px solid #315F86;
+                font-weight: 700;
+            }
 
-        QLabel#pageDescription {
-            color: #9295a5;
-            font-size: 9pt;
-            margin-bottom: 8px;
-        }
+            QLabel#settingsPageTitle {
+                color: #F4F8FF;
+                font-size: 19pt;
+                font-weight: 850;
+            }
 
-        QFrame#settingsCard {
-            background-color: #202129;
-            border: 1px solid #30313c;
-            border-radius: 12px;
-        }
+            QLabel#settingsPageDescription {
+                color: #91A9C5;
+                font-size: 9pt;
+            }
 
-        QLabel#cardTitle {
-            font-size: 11pt;
-            font-weight: bold;
-            color: #f0f0f5;
-        }
+            QFrame#settingsCard {
+                background: #0F1D30;
+                border: 1px solid #243F5C;
+                border-radius: 13px;
+            }
 
-        QLabel#cardDescription,
-        QLabel#mutedLabel {
-            color: #9295a5;
-            font-size: 9pt;
-        }
+            QLabel#settingsCardTitle {
+                color: #EAF4FF;
+                font-size: 11pt;
+                font-weight: 800;
+            }
 
-        QLabel#statusPill {
-            color: #eabf75;
-            font-weight: bold;
-            padding: 5px;
-        }
+            QLabel#settingsCardDescription,
+            QLabel#settingsMuted {
+                color: #8DA5C0;
+                font-size: 9pt;
+            }
 
-        QLineEdit, QComboBox, QSpinBox {
-            background-color: #191a20;
-            border: 1px solid #383946;
-            border-radius: 7px;
-            padding: 9px;
-            color: #f0f0f5;
-            min-height: 20px;
-        }
+            QLabel#settingsEndpoint {
+                color: #76C1FA;
+                font-family: Consolas;
+                font-size: 9pt;
+            }
 
-        QLineEdit:focus,
-        QComboBox:focus,
-        QSpinBox:focus {
-            border: 1px solid #8b5cf6;
-        }
+            QLineEdit,
+            QComboBox,
+            QSpinBox {
+                background: #101F33;
+                color: #EDF5FF;
+                border: 1px solid #294A69;
+                border-radius: 8px;
+                padding: 9px;
+                min-height: 20px;
+            }
 
-        QComboBox QAbstractItemView {
-            background-color: #202129;
-            color: #f0f0f5;
-            selection-background-color: #493477;
-            border: 1px solid #383946;
-        }
+            QLineEdit:focus,
+            QComboBox:focus,
+            QSpinBox:focus {
+                border: 1px solid #59B8F6;
+            }
 
-        QCheckBox {
-            spacing: 10px;
-            color: #e5e5ed;
-        }
+            QComboBox QAbstractItemView {
+                background: #12243A;
+                color: #EDF5FF;
+                selection-background-color: #287FD4;
+                border: 1px solid #315575;
+            }
 
-        QCheckBox::indicator {
-            width: 17px;
-            height: 17px;
-        }
+            QCheckBox {
+                spacing: 10px;
+                color: #DCEAFF;
+                padding: 5px 0;
+            }
 
-        QPushButton {
-            background-color: #292a34;
-            color: #e5e5ed;
-            border: 1px solid #383946;
-            border-radius: 8px;
-            padding: 9px 14px;
-        }
+            QCheckBox::indicator {
+                width: 17px;
+                height: 17px;
+                border: 1px solid #49627D;
+                border-radius: 4px;
+                background: #101F33;
+            }
 
-        QPushButton:hover {
-            background-color: #353642;
-        }
+            QCheckBox::indicator:checked {
+                background: #287FD4;
+                border: 1px solid #64B9F5;
+            }
 
-        QPushButton#saveButton {
-            background-color: #8b5cf6;
-            color: white;
-            border: none;
-            font-weight: bold;
-            padding: 10px 18px;
-        }
+            QSlider::groove:horizontal {
+                height: 6px;
+                background: #263D56;
+                border-radius: 3px;
+            }
 
-        QPushButton#saveButton:hover {
-            background-color: #7746dc;
-        }
+            QSlider::sub-page:horizontal {
+                background: #399CF0;
+                border-radius: 3px;
+            }
 
-        QWidget#settingsFooter {
-            background-color: #1b1c22;
-            border-top: 1px solid #30313c;
-        }
+            QSlider::handle:horizontal {
+                background: #D9F0FF;
+                border: 2px solid #399CF0;
+                width: 16px;
+                margin: -6px 0;
+                border-radius: 8px;
+            }
 
-        QLabel#saveStatus {
-            color: #9295a5;
-            font-size: 9pt;
-        }
+            QPushButton {
+                background: #172C43;
+                color: #DCEAFF;
+                border: 1px solid #2D4A66;
+                border-radius: 8px;
+                padding: 9px 14px;
+                font-weight: 650;
+            }
+
+            QPushButton:hover {
+                background: #203D5A;
+                border-color: #4CA6E8;
+            }
+
+            QPushButton#settingsSaveButton {
+                background: #287FD4;
+                color: #FFFFFF;
+                border: 1px solid #4BA9F5;
+                font-weight: 800;
+                padding: 10px 18px;
+            }
+
+            QPushButton#settingsSaveButton:hover {
+                background: #3998ED;
+            }
+
+            QWidget#settingsFooter {
+                background: #0D192B;
+                border-top: 1px solid #203A58;
+            }
+
+            QLabel#settingsSaveStatus {
+                color: #8DA5C0;
+                font-size: 9pt;
+            }
+
+            QScrollBar:vertical {
+                background: #0D192B;
+                width: 7px;
+                border-radius: 3px;
+            }
+
+            QScrollBar::handle:vertical {
+                background: #345674;
+                border-radius: 3px;
+                min-height: 25px;
+            }
+
+            QScrollBar::add-line:vertical,
+            QScrollBar::sub-line:vertical {
+                height: 0;
+            }
         """)

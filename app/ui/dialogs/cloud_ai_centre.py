@@ -1,9 +1,17 @@
 
 from PySide6.QtCore import QThread, Signal
+
 from PySide6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QComboBox, QLineEdit, QListWidget,
-    QMessageBox, QFrame
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QComboBox,
+    QLineEdit,
+    QListWidget,
+    QMessageBox,
+    QFrame,
 )
 
 from app.core.ai.cloud_provider_manager import (
@@ -23,10 +31,20 @@ class ProviderWorker(QThread):
 
     def run(self):
         try:
-            models = self.manager.test_connection(self.provider)
-            self.completed.emit(self.provider, models)
+            models = self.manager.test_connection(
+                self.provider
+            )
+
+            self.completed.emit(
+                self.provider,
+                models
+            )
+
         except Exception as error:
-            self.failed.emit(self.provider, str(error))
+            self.failed.emit(
+                self.provider,
+                str(error)
+            )
 
 
 class CloudAICentre(QDialog):
@@ -36,9 +54,11 @@ class CloudAICentre(QDialog):
 
         self.manager = manager or CloudProviderManager()
         self.worker = None
-        self.connected_models = {}
 
-        self.setWindowTitle("Zorvex AI · Cloud AI Centre")
+        self.setWindowTitle(
+            "Zorvex AI · Cloud AI Centre"
+        )
+
         self.setMinimumSize(760, 580)
         self.resize(900, 650)
 
@@ -56,7 +76,8 @@ class CloudAICentre(QDialog):
         root.addWidget(title)
 
         subtitle = QLabel(
-            "Connect external AI providers and discover their available models."
+            "Connect external AI providers and discover "
+            "their available models."
         )
         subtitle.setObjectName("muted")
         subtitle.setWordWrap(True)
@@ -68,42 +89,59 @@ class CloudAICentre(QDialog):
             "Google Gemini",
             "Anthropic",
         ])
+
         self.provider.currentTextChanged.connect(
             self.provider_changed
         )
+
         root.addWidget(QLabel("AI provider"))
         root.addWidget(self.provider)
 
         card = QFrame()
         card.setObjectName("providerCard")
+
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(18, 18, 18, 18)
         card_layout.setSpacing(12)
 
         self.provider_title = QLabel()
-        self.provider_title.setObjectName("providerTitle")
+        self.provider_title.setObjectName(
+            "providerTitle"
+        )
         card_layout.addWidget(self.provider_title)
 
         self.provider_description = QLabel()
         self.provider_description.setObjectName("muted")
         self.provider_description.setWordWrap(True)
-        card_layout.addWidget(self.provider_description)
+        card_layout.addWidget(
+            self.provider_description
+        )
 
         card_layout.addWidget(QLabel("API key"))
 
         self.key_input = QLineEdit()
-        self.key_input.setEchoMode(QLineEdit.EchoMode.Password)
-        self.key_input.setPlaceholderText("Paste your API key")
+        self.key_input.setEchoMode(
+            QLineEdit.EchoMode.Password
+        )
+        self.key_input.setPlaceholderText(
+            "Paste your API key"
+        )
         card_layout.addWidget(self.key_input)
 
         buttons = QHBoxLayout()
 
-        self.test_button = QPushButton("Test connection")
-        self.test_button.clicked.connect(self.test_connection)
+        self.test_button = QPushButton(
+            "Test connection"
+        )
+        self.test_button.clicked.connect(
+            self.test_connection
+        )
         buttons.addWidget(self.test_button)
 
         self.clear_button = QPushButton("Clear key")
-        self.clear_button.clicked.connect(self.clear_key)
+        self.clear_button.clicked.connect(
+            self.clear_key
+        )
         buttons.addWidget(self.clear_button)
 
         card_layout.addLayout(buttons)
@@ -115,7 +153,9 @@ class CloudAICentre(QDialog):
 
         root.addWidget(card)
 
-        root.addWidget(QLabel("Available provider models"))
+        root.addWidget(
+            QLabel("Available provider models")
+        )
 
         self.models = QListWidget()
         self.models.setMinimumHeight(190)
@@ -213,12 +253,19 @@ class CloudAICentre(QDialog):
         provider = self.provider.currentText()
 
         descriptions = {
-            "OpenAI": "Connect GPT models using an OpenAI API key.",
-            "Google Gemini": "Connect Gemini models using a Google AI API key.",
-            "Anthropic": "Connect Claude models using an Anthropic API key.",
+            "OpenAI": (
+                "Connect GPT models using an OpenAI API key."
+            ),
+            "Google Gemini": (
+                "Connect Gemini models using a Google AI API key."
+            ),
+            "Anthropic": (
+                "Connect Claude models using an Anthropic API key."
+            ),
         }
 
         self.provider_title.setText(provider)
+
         self.provider_description.setText(
             descriptions.get(provider, "")
         )
@@ -228,14 +275,15 @@ class CloudAICentre(QDialog):
 
         if self.manager.has_key(provider):
             self.status.setText(
-                "API key is available in this session. Test the connection."
+                "API key is available in this session."
             )
         else:
             self.status.setText(
                 "Not connected. Enter your provider API key."
             )
 
-        cached = self.connected_models.get(provider, [])
+        cached = self.manager.get_models(provider)
+
         for name in cached:
             self.models.addItem(name)
 
@@ -246,8 +294,13 @@ class CloudAICentre(QDialog):
         if key:
             try:
                 self.manager.set_key(provider, key)
+
             except CloudProviderError as error:
-                QMessageBox.warning(self, "Invalid key", str(error))
+                QMessageBox.warning(
+                    self,
+                    "Invalid key",
+                    str(error)
+                )
                 return
 
         if not self.manager.has_key(provider):
@@ -262,44 +315,67 @@ class CloudAICentre(QDialog):
             return
 
         self.test_button.setEnabled(False)
-        self.status.setText("Testing provider connection...")
+        self.status.setText(
+            "Testing provider connection..."
+        )
         self.models.clear()
 
-        self.worker = ProviderWorker(self.manager, provider)
-        self.worker.completed.connect(self.connection_completed)
-        self.worker.failed.connect(self.connection_failed)
+        self.worker = ProviderWorker(
+            self.manager,
+            provider
+        )
+
+        self.worker.completed.connect(
+            self.connection_completed
+        )
+
+        self.worker.failed.connect(
+            self.connection_failed
+        )
+
         self.worker.start()
 
     def connection_completed(self, provider, models):
         self.test_button.setEnabled(True)
-        self.connected_models[provider] = models
+
+        self.manager.set_models(provider, models)
 
         self.models.clear()
+
         for name in models:
             self.models.addItem(name)
 
-        self.status.setText(
-            f"Connection successful. {len(models)} models returned by {provider}."
-        )
-
-        if not models:
+        if models:
             self.status.setText(
-                "Connected, but the provider returned no available models."
+                f"Connection successful. "
+                f"{len(models)} models returned by {provider}."
+            )
+        else:
+            self.status.setText(
+                "Connected, but no available models were returned."
             )
 
     def connection_failed(self, provider, error):
         self.test_button.setEnabled(True)
-        self.status.setText(f"Connection failed: {error}")
+
+        self.status.setText(
+            f"Connection failed: {error}"
+        )
 
     def clear_key(self):
         provider = self.provider.currentText()
+
         self.manager.clear_key(provider)
-        self.connected_models.pop(provider, None)
+
         self.key_input.clear()
         self.models.clear()
-        self.status.setText("API key cleared from this session.")
+
+        self.status.setText(
+            "API key and cached models cleared from this session."
+        )
 
     def closeEvent(self, event):
         if self.worker and self.worker.isRunning():
-            self.worker.wait(2000)
+            self.worker.wait()
+
         super().closeEvent(event)
