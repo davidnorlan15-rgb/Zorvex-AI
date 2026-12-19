@@ -1,14 +1,30 @@
-﻿from PySide6.QtCore import Qt, QTimer
+﻿
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
-    QApplication, QFrame, QLabel, QPushButton, QScrollArea,
-    QSizePolicy, QVBoxLayout, QWidget
+    QApplication,
+    QFrame,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
 )
 
 from app.ui.main_window import MainWindow
 
 
 class ModernMainWindow(MainWindow):
+
+    ACCENTS = {
+        "blue": ("#287FE0", "#176BC7"),
+        "cyan": ("#00A9C7", "#008AA5"),
+        "purple": ("#8055E8", "#6940CC"),
+        "green": ("#169B72", "#117A5A"),
+        "orange": ("#D98232", "#B96820"),
+        "red": ("#D65362", "#B83E4D"),
+    }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -24,36 +40,55 @@ class ModernMainWindow(MainWindow):
         self._position_timer.setSingleShot(True)
         self._position_timer.timeout.connect(self.center_window)
 
+    # --------------------------------------------------
+    # SIDEBAR
+    # --------------------------------------------------
+
     def rebuild_sidebar_navigation(self):
-        self.sidebar.setFixedWidth(290)
+        if not hasattr(self, "sidebar"):
+            return
+
+        self.sidebar.setFixedWidth(280)
 
         layout = self.sidebar.layout()
+        if layout is None:
+            return
+
         layout.setContentsMargins(17, 20, 17, 16)
         layout.setSpacing(9)
 
-        self.history_scroll.setMinimumHeight(65)
-        self.history_scroll.setMaximumHeight(145)
-        self.history_scroll.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Fixed
-        )
+        if hasattr(self, "history_scroll"):
+            self.history_scroll.setMinimumHeight(65)
+            self.history_scroll.setMaximumHeight(150)
+            self.history_scroll.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Fixed,
+            )
 
-        self.history_container.setObjectName("historyContainer")
-        self.history_container.setAutoFillBackground(False)
+        if hasattr(self, "history_container"):
+            self.history_container.setObjectName("historyContainer")
+            self.history_container.setAutoFillBackground(False)
 
         workspace_names = {
-            "AI Control Center", "Projects", "Memory Center",
-            "File Intelligence", "Task Monitor", "Image Studio",
-            "Desktop Control", "Settings"
+            "AI Control Center",
+            "Projects",
+            "Memory Center",
+            "File Intelligence",
+            "Task Monitor",
+            "Image Studio",
+            "Desktop Control",
+            "Settings",
         }
 
         buttons = [
-            button for button in self.sidebar.findChildren(QPushButton)
+            button
+            for button in self.sidebar.findChildren(QPushButton)
             if button.objectName() == "navButton"
             and button.text().strip() in workspace_names
         ]
 
         heading = None
+
         for label in self.sidebar.findChildren(QLabel):
             if (
                 label.objectName() == "sectionHeading"
@@ -77,11 +112,11 @@ class ModernMainWindow(MainWindow):
 
         for button in buttons:
             button.setParent(container)
-            button.setMinimumHeight(40)
-            button.setMaximumHeight(43)
+            button.setMinimumHeight(41)
+            button.setMaximumHeight(44)
             button.setSizePolicy(
                 QSizePolicy.Policy.Expanding,
-                QSizePolicy.Policy.Fixed
+                QSizePolicy.Policy.Fixed,
             )
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             navigation_layout.addWidget(button)
@@ -89,9 +124,13 @@ class ModernMainWindow(MainWindow):
         navigation_layout.addStretch()
 
         self.workspace_scroll = QScrollArea()
-        self.workspace_scroll.setObjectName("workspaceNavigationScroll")
+        self.workspace_scroll.setObjectName(
+            "workspaceNavigationScroll"
+        )
         self.workspace_scroll.setWidgetResizable(True)
-        self.workspace_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.workspace_scroll.setFrameShape(
+            QFrame.Shape.NoFrame
+        )
         self.workspace_scroll.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
@@ -102,46 +141,82 @@ class ModernMainWindow(MainWindow):
         self.workspace_scroll.setMinimumHeight(240)
         self.workspace_scroll.setSizePolicy(
             QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Expanding
+            QSizePolicy.Policy.Expanding,
         )
 
         layout.insertWidget(
             layout.indexOf(heading) + 1,
             self.workspace_scroll,
-            1
+            1,
         )
 
-        history_index = layout.indexOf(self.history_scroll)
-        if history_index >= 0:
-            layout.setStretch(history_index, 0)
+    # --------------------------------------------------
+    # CHAT COMPOSER
+    # --------------------------------------------------
 
     def upgrade_composer(self):
-        self.composer_outer.layout().setContentsMargins(
-            28, 12, 28, 10
-        )
-        self.input_frame.setMinimumHeight(125)
-        self.message_input.setMinimumHeight(65)
-        self.message_input.setMaximumHeight(105)
+        if hasattr(self, "composer_outer"):
+            composer_layout = self.composer_outer.layout()
 
-        for button in (
-            self.voice_button,
-            self.voice_settings_button,
-            self.send_button,
-            self.stop_button,
-            self.clear_button
-        ):
-            button.setMinimumHeight(38)
+            if composer_layout:
+                composer_layout.setContentsMargins(
+                    28, 12, 28, 12
+                )
+
+        if hasattr(self, "input_frame"):
+            self.input_frame.setMinimumHeight(125)
+
+        if hasattr(self, "message_input"):
+            self.message_input.setMinimumHeight(65)
+            self.message_input.setMaximumHeight(105)
+
+        buttons = (
+            "voice_button",
+            "voice_settings_button",
+            "send_button",
+            "stop_button",
+            "clear_button",
+        )
+
+        for name in buttons:
+            button = getattr(self, name, None)
+
+            if button:
+                button.setMinimumHeight(39)
+                button.setCursor(
+                    Qt.CursorShape.PointingHandCursor
+                )
+
+    # --------------------------------------------------
+    # THEME SETTINGS
+    # --------------------------------------------------
 
     def apply_saved_settings(self):
         super().apply_saved_settings()
         self.apply_zorvex_theme()
 
     def apply_zorvex_theme(self):
-        theme = str(self.settings.value("theme", "Dark")).strip().lower()
-        light = theme in ("light", "light mode", "bright")
+        theme = str(
+            self.settings.value("theme", "Dark")
+        ).strip().lower()
+
+        light = theme in (
+            "light",
+            "light mode",
+            "bright",
+        )
+
+        accent_name = str(
+            self.settings.value("accent", "Blue")
+        ).strip().lower()
+
+        accent, accent_hover = self.ACCENTS.get(
+            accent_name,
+            self.ACCENTS["blue"],
+        )
 
         if light:
-            c = {
+            colors = {
                 "window": "#F3F6FB",
                 "surface": "#FFFFFF",
                 "surface2": "#EAF0F8",
@@ -149,14 +224,11 @@ class ModernMainWindow(MainWindow):
                 "text": "#17243A",
                 "muted": "#65758D",
                 "border": "#D6E0EC",
-                "accent": "#287FE0",
-                "accent_hover": "#176BC7",
                 "input": "#FFFFFF",
-                "selection": "#287FE0",
-                "scroll": "#DCE5F0"
+                "scroll": "#DCE5F0",
             }
         else:
-            c = {
+            colors = {
                 "window": "#0A1020",
                 "surface": "#101A2D",
                 "surface2": "#172942",
@@ -164,28 +236,70 @@ class ModernMainWindow(MainWindow):
                 "text": "#EAF2FF",
                 "muted": "#8EA4C0",
                 "border": "#263D5C",
-                "accent": "#287FE0",
-                "accent_hover": "#3695F5",
                 "input": "#111F34",
-                "selection": "#287FE0",
-                "scroll": "#345477"
+                "scroll": "#345477",
             }
 
-        self.setProperty("zorvexTheme", "light" if light else "dark")
+        colors["accent"] = accent
+        colors["accent_hover"] = accent_hover
+        colors["selection"] = accent
+
+        self.setProperty(
+            "zorvexTheme",
+            "light" if light else "dark",
+        )
 
         palette = self.palette()
-        palette.setColor(QPalette.ColorRole.Window, QColor(c["window"]))
-        palette.setColor(QPalette.ColorRole.WindowText, QColor(c["text"]))
-        palette.setColor(QPalette.ColorRole.Base, QColor(c["input"]))
-        palette.setColor(QPalette.ColorRole.AlternateBase, QColor(c["surface2"]))
-        palette.setColor(QPalette.ColorRole.Text, QColor(c["text"]))
-        palette.setColor(QPalette.ColorRole.Button, QColor(c["surface2"]))
-        palette.setColor(QPalette.ColorRole.ButtonText, QColor(c["text"]))
-        palette.setColor(QPalette.ColorRole.Highlight, QColor(c["selection"]))
-        palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#FFFFFF"))
-        palette.setColor(QPalette.ColorRole.ToolTipBase, QColor(c["surface"]))
-        palette.setColor(QPalette.ColorRole.ToolTipText, QColor(c["text"]))
-        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(c["muted"]))
+
+        palette.setColor(
+            QPalette.ColorRole.Window,
+            QColor(colors["window"]),
+        )
+        palette.setColor(
+            QPalette.ColorRole.WindowText,
+            QColor(colors["text"]),
+        )
+        palette.setColor(
+            QPalette.ColorRole.Base,
+            QColor(colors["input"]),
+        )
+        palette.setColor(
+            QPalette.ColorRole.AlternateBase,
+            QColor(colors["surface2"]),
+        )
+        palette.setColor(
+            QPalette.ColorRole.Text,
+            QColor(colors["text"]),
+        )
+        palette.setColor(
+            QPalette.ColorRole.Button,
+            QColor(colors["surface2"]),
+        )
+        palette.setColor(
+            QPalette.ColorRole.ButtonText,
+            QColor(colors["text"]),
+        )
+        palette.setColor(
+            QPalette.ColorRole.Highlight,
+            QColor(accent),
+        )
+        palette.setColor(
+            QPalette.ColorRole.HighlightedText,
+            QColor("#FFFFFF"),
+        )
+        palette.setColor(
+            QPalette.ColorRole.ToolTipBase,
+            QColor(colors["surface"]),
+        )
+        palette.setColor(
+            QPalette.ColorRole.ToolTipText,
+            QColor(colors["text"]),
+        )
+        palette.setColor(
+            QPalette.ColorRole.PlaceholderText,
+            QColor(colors["muted"]),
+        )
+
         self.setPalette(palette)
 
         self.setStyleSheet("""
@@ -211,9 +325,12 @@ class ModernMainWindow(MainWindow):
                 letter-spacing: 2px;
             }
 
-            QLabel#brandSubtitle, QLabel#sectionHeading,
-            QLabel#sidebarFooter, QLabel#composerHint,
-            QLabel#disclaimer, QLabel#messageTimestamp {
+            QLabel#brandSubtitle,
+            QLabel#sectionHeading,
+            QLabel#sidebarFooter,
+            QLabel#composerHint,
+            QLabel#disclaimer,
+            QLabel#messageTimestamp {
                 color: %(muted)s;
             }
 
@@ -224,8 +341,10 @@ class ModernMainWindow(MainWindow):
                 padding-bottom: 3px;
             }
 
-            QWidget#chatArea, QWidget#chatContainer,
-            QWidget#chatViewport, QWidget#composerOuter {
+            QWidget#chatArea,
+            QWidget#chatContainer,
+            QWidget#chatViewport,
+            QWidget#composerOuter {
                 background-color: %(window)s;
             }
 
@@ -240,7 +359,8 @@ class ModernMainWindow(MainWindow):
                 font-weight: 700;
             }
 
-            QLabel#statusLabel, QLabel#messageName {
+            QLabel#statusLabel,
+            QLabel#messageName {
                 color: %(accent)s;
                 font-weight: 700;
             }
@@ -345,7 +465,9 @@ class ModernMainWindow(MainWindow):
                 border: 1px solid transparent;
             }
 
-            QLineEdit, QTextEdit, QPlainTextEdit {
+            QLineEdit,
+            QTextEdit,
+            QPlainTextEdit {
                 background-color: %(input)s;
                 color: %(text)s;
                 border: 1px solid %(border)s;
@@ -354,7 +476,8 @@ class ModernMainWindow(MainWindow):
                 selection-background-color: %(selection)s;
             }
 
-            QLineEdit:focus, QTextEdit:focus,
+            QLineEdit:focus,
+            QTextEdit:focus,
             QPlainTextEdit:focus {
                 border: 1px solid %(accent)s;
             }
@@ -433,24 +556,47 @@ class ModernMainWindow(MainWindow):
                 border: 1px solid %(border)s;
                 padding: 6px;
             }
-        """ % c)
+        """ % colors)
 
         for widget in (
-            self.sidebar, self.history_scroll, self.history_container,
-            self.chat_area, self.chat_scroll, self.chat_container,
-            self.composer_outer
+            getattr(self, "sidebar", None),
+            getattr(self, "history_scroll", None),
+            getattr(self, "history_container", None),
+            getattr(self, "chat_area", None),
+            getattr(self, "chat_scroll", None),
+            getattr(self, "chat_container", None),
+            getattr(self, "composer_outer", None),
         ):
-            widget.setAutoFillBackground(False)
+            if widget:
+                widget.setAutoFillBackground(False)
 
         for widget in self.findChildren(QWidget):
-            p = widget.palette()
-            p.setColor(QPalette.ColorRole.WindowText, QColor(c["text"]))
-            p.setColor(QPalette.ColorRole.Text, QColor(c["text"]))
-            p.setColor(QPalette.ColorRole.ButtonText, QColor(c["text"]))
-            p.setColor(QPalette.ColorRole.PlaceholderText, QColor(c["muted"]))
-            widget.setPalette(p)
+            widget_palette = widget.palette()
+
+            widget_palette.setColor(
+                QPalette.ColorRole.WindowText,
+                QColor(colors["text"]),
+            )
+            widget_palette.setColor(
+                QPalette.ColorRole.Text,
+                QColor(colors["text"]),
+            )
+            widget_palette.setColor(
+                QPalette.ColorRole.ButtonText,
+                QColor(colors["text"]),
+            )
+            widget_palette.setColor(
+                QPalette.ColorRole.PlaceholderText,
+                QColor(colors["muted"]),
+            )
+
+            widget.setPalette(widget_palette)
 
         self.update()
+
+    # --------------------------------------------------
+    # WINDOW POSITION
+    # --------------------------------------------------
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -458,6 +604,7 @@ class ModernMainWindow(MainWindow):
 
     def center_window(self):
         screen = self.screen() or QApplication.primaryScreen()
+
         if screen is None:
             return
 
@@ -469,16 +616,18 @@ class ModernMainWindow(MainWindow):
 
         self.resize(
             min(1500, area.width() - 30),
-            min(900, area.height() - 30)
+            min(900, area.height() - 30),
         )
 
         frame = self.frameGeometry()
         frame.moveCenter(area.center())
         self.move(frame.topLeft())
+
         self.raise_()
         self.activateWindow()
 
     def closeEvent(self, event):
         if hasattr(self, "_position_timer"):
             self._position_timer.stop()
+
         super().closeEvent(event)
