@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from app.core.config import APP_NAME
 from app.ui.modern_shell import ModernMainWindow
 from app.ui.dialogs.account_dialog import AccountDialog
+from app.ui.design_system import install_design_system
 
 
 class StartupScreen(QWidget):
@@ -37,6 +38,7 @@ class StartupScreen(QWidget):
         self.setWindowTitle(APP_NAME)
         self.setFixedSize(590, 370)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
+
         self.build_ui()
         self.center_window()
 
@@ -177,13 +179,17 @@ class StartupScreen(QWidget):
         self.progress_value = min(100, self.progress_value + 1)
 
         self.progress_bar.setValue(self.progress_value)
-        self.percentage_label.setText(f"{self.progress_value}%")
+        self.percentage_label.setText(
+            f"{self.progress_value}%"
+        )
 
         message_index = min(
             self.progress_value // 17,
             len(self.loading_messages) - 1,
         )
-        self.status_label.setText(self.loading_messages[message_index])
+        self.status_label.setText(
+            self.loading_messages[message_index]
+        )
 
         if self.progress_value >= 100:
             self.loading_timer.stop()
@@ -194,11 +200,12 @@ class StartupScreen(QWidget):
 
         self.account_dialog = AccountDialog()
 
-        # Do not resize the account dialog after it opens.
-        self.account_dialog.setWindowState(
-            self.account_dialog.windowState()
-            | Qt.WindowState.WindowFullScreen
+        # Keep the standard Windows title bar and window controls.
+        self.account_dialog.setWindowFlag(
+            Qt.WindowType.FramelessWindowHint,
+            False,
         )
+        self.account_dialog.showMaximized()
         self.account_dialog.exec()
 
         account = self.account_dialog.current_account
@@ -211,13 +218,19 @@ class StartupScreen(QWidget):
 
     def open_main_window(self, account):
         self.main_window = ModernMainWindow()
+
         self.main_window.account_manager.current_account = account
         self.main_window.account_manager.update_sidebar()
 
+        # Native Windows minimise, maximise and close buttons.
+        self.main_window.setWindowFlag(
+            Qt.WindowType.FramelessWindowHint,
+            False,
+        )
+
         QApplication.instance().setQuitOnLastWindowClosed(True)
 
-        # The primary Zorvex workspace opens fullscreen.
-        self.main_window.showFullScreen()
+        self.main_window.showMaximized()
         self.main_window.raise_()
         self.main_window.activateWindow()
 
@@ -229,6 +242,8 @@ def main():
     app.setOrganizationName("NoltrixGroup")
     app.setFont(QFont("Segoe UI", 10))
     app.setQuitOnLastWindowClosed(False)
+
+    install_design_system(app)
 
     startup = StartupScreen()
     startup.start()
